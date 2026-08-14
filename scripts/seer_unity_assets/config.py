@@ -1,6 +1,7 @@
 from typing_extensions import NotRequired, TypedDict
 
-UNITY_ASSETS_REPO = "Murmansk-Seer/seer-unity-assets"
+UNITY_ASSETS_REPO = "Murmansk-SeerWorkshop/seer-unity-assets"
+PET_ANIM_REPO = "Murmansk-SeerWorkshop/seer-unity-assets-pet_anim_part"
 
 
 class PackageConfig(TypedDict):
@@ -10,6 +11,7 @@ class PackageConfig(TypedDict):
     skip_extract: bool
     min_size: NotRequired[str | int]
     max_size: NotRequired[str | int]
+    target_repo: NotRequired[str]
     push_patterns: NotRequired[list[str]]
 
 
@@ -36,6 +38,7 @@ CONFIG: dict[str, PackageConfig] = {
             "*art_ui_titlebg*",
             "*art_ui_namecard*",
             "*art_ui_common*",
+            "*art_ui_effecticon*",
             "*assets_art_ui_assets_pet_head*",
             "*assets_art_ui_assets_pet_body*",
             "*assets_art_ui_assets_archive*",
@@ -56,5 +59,14 @@ CONFIG: dict[str, PackageConfig] = {
             "*art_autocard_texture_minipet*",
         ],
         "skip_extract": False,
+    },
+    "PetAnimPackage": {
+        "updater_name": "newseer.pet",
+        "extractor_name": "newseer",
+        "update_args": [],
+        "min_size": "5M",
+        "skip_extract": True,
+        "target_repo": PET_ANIM_REPO,
+        "push_patterns": ["newseer/", "package-manifests/"],
     },
 }

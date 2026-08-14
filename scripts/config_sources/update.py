@@ -41,9 +41,9 @@ from scripts._common import (
 )
 
 
-UNITY_VERSION_CHECK_URL = "https://raw.githubusercontent.com/Murmansk-Seer/seer-unity-assets/main/package-manifests/ConfigPackage.json"
+UNITY_VERSION_CHECK_URL = "https://raw.githubusercontent.com/Murmansk-SeerWorkshop/seer-unity-assets/main/package-manifests/ConfigPackage.json"
 UNITY_PARTNER_CONTRACTS_URL = (
-    "https://raw.githubusercontent.com/Murmansk-Seer/seer-unity-assets/main/"
+    "https://raw.githubusercontent.com/Murmansk-SeerWorkshop/seer-unity-assets/main/"
     "newseer/derived/partner_contracts.json"
 )
 VERSION_REQUEST_TIMEOUT_SECONDS = 30.0
@@ -398,7 +398,7 @@ class Unity(Platform):
             with build_client(token) as client:
                 tasks = collect_directory_tasks(
                     client=client,
-                    owner="Murmansk-Seer",
+                    owner="Murmansk-SeerWorkshop",
                     repo="seer-unity-assets",
                     path="newseer/assets/game/configs/bytes",
                     root_path="newseer/assets/game/configs/bytes",

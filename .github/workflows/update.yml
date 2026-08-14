@@ -1,4 +1,4 @@
-name: 数据仓库更新流水线
+name: Data repository update pipeline
 
 on:
   schedule:
@@ -8,17 +8,22 @@ on:
     inputs:
       force-update-assets:
         type: boolean
-        description: "强制更新 seer-unity-assets (ConfigPackage, DefaultPackage)"
+        description: "Force seer-unity-assets update (ConfigPackage, DefaultPackage)"
+        required: false
+        default: false
+      force-update-pet-assets:
+        type: boolean
+        description: "Force pet animation assets update (PetAnimPackage)"
         required: false
         default: false
       force-update-config:
         type: boolean
-        description: "强制更新 config-sources"
+        description: "Force config-sources update"
         required: false
         default: false
       dispatch-api-data:
         type: boolean
-        description: "config-sources 更新后触发 api-data 构建"
+        description: "Dispatch api-data after config-sources changes"
         required: false
         default: true
 
@@ -27,8 +32,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UNITY_ASSETS_REPO: "Murmansk-Seer/seer-unity-assets"
-  CONFIG_SOURCE_REPO: "Murmansk-Seer/config-sources"
+  UNITY_ASSETS_REPO: "Murmansk-SeerWorkshop/seer-unity-assets"
+  PET_ANIM_REPO: "Murmansk-SeerWorkshop/seer-unity-assets-pet_anim_part"
+  CONFIG_SOURCE_REPO: "Murmansk-SeerWorkshop/config-sources"
   TQDM_MININTERVAL: 5
 
 permissions:
@@ -36,13 +42,14 @@ permissions:
   contents: write
 
 jobs:
-  update-unity-assets:
+  check-unity-assets:
     runs-on: ubuntu-latest
     outputs:
-      has_update: ${{ steps.update-main.outputs.has_update == 'true' }}
+      need_update_main: ${{ steps.check-update.outputs.need_update_main }}
+      need_update_pet: ${{ steps.check-update.outputs.need_update_pet }}
 
     steps:
-      - name: Delete workflow runs
+      - name: Delete old workflow runs
         uses: Mattraks/delete-workflow-runs@v2
         with:
           token: ${{ github.token }}
@@ -50,78 +57,141 @@ jobs:
           retain_days: 30
           keep_minimum_runs: 6
 
-      - name: 检出脚本仓库
+      - name: Check out workflow repository
         uses: actions/checkout@v4
 
-      - name: 设置 Python 环境
+      - name: Set up Python
         uses: ./.github/actions/setup-environment
         with:
           python-version: "3.10"
           install-dependencies: "true"
 
-      - name: 检查更新
+      - name: Check asset versions
         id: check-update
-        run: |
-          echo "🚀 开始检查更新..."
-          uv run check-seer-assets main
-          echo "✅ 检查更新完成"
+        run: uv run check-seer-assets main
 
-      - name: 检查跨仓库令牌
-        if: ${{ steps.check-update.outputs.need_update_main == 'true' || inputs.force-update-assets }}
+  update-main-assets:
+    runs-on: ubuntu-latest
+    needs: check-unity-assets
+    if: ${{ needs.check-unity-assets.outputs.need_update_main == 'true' || inputs.force-update-assets }}
+    outputs:
+      has_update: ${{ steps.update-main.outputs.has_update }}
+
+    steps:
+      - name: Check out workflow repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: ./.github/actions/setup-environment
+        with:
+          python-version: "3.10"
+          install-dependencies: "true"
+
+      - name: Check cross-repository token
         env:
           CROSS_REPO_TOKEN: ${{ secrets.PAT }}
         run: |
           if [ -z "${CROSS_REPO_TOKEN}" ]; then
-            echo "::error::缺少仓库 Secret PAT，无法更新 ${UNITY_ASSETS_REPO}"
+            echo "::error::Missing PAT secret; cannot update ${UNITY_ASSETS_REPO}"
             exit 1
           fi
 
-      - name: 检出 seer-unity-assets
-        id: checkout-main-repo
+      - name: Check out seer-unity-assets
         uses: ./.github/actions/checkout-repo
-        if: ${{ steps.check-update.outputs.need_update_main == 'true' || inputs.force-update-assets }}
         with:
           repository: ${{ env.UNITY_ASSETS_REPO }}
           path: "seer-unity-assets"
           token: ${{ secrets.PAT }}
           fetch-depth: 1
 
-      - name: 更新 seer-unity-assets
+      - name: Update seer-unity-assets
         id: update-main
         working-directory: seer-unity-assets
-        if: ${{ steps.check-update.outputs.need_update_main == 'true' || inputs.force-update-assets }}
         run: |
-          echo "🚀 开始处理 seer-unity-assets 数据..."
           uv run update-seer-assets \
             --repo-path . \
             --packages ConfigPackage,DefaultPackage \
             ${{ inputs.force-update-assets && '--force' || '' }}
-          echo "✅ seer-unity-assets 数据处理完成"
 
-  update-config-sources:
+  update-pet-assets:
     runs-on: ubuntu-latest
-    needs: update-unity-assets
+    needs: check-unity-assets
+    if: ${{ needs.check-unity-assets.outputs.need_update_pet == 'true' || inputs.force-update-pet-assets }}
+    outputs:
+      has_update: ${{ steps.update-pet.outputs.has_update }}
 
     steps:
-      - name: 检出脚本仓库
+      - name: Check out workflow repository
         uses: actions/checkout@v4
 
-      - name: 设置 Python 环境
+      - name: Set up Python
         uses: ./.github/actions/setup-environment
         with:
           python-version: "3.10"
           install-dependencies: "true"
 
-      - name: 检查跨仓库令牌
+      - name: Check cross-repository token
         env:
           CROSS_REPO_TOKEN: ${{ secrets.PAT }}
         run: |
           if [ -z "${CROSS_REPO_TOKEN}" ]; then
-            echo "::error::缺少仓库 Secret PAT，无法更新 ${CONFIG_SOURCE_REPO}"
+            echo "::error::Missing PAT secret; cannot update ${PET_ANIM_REPO}"
             exit 1
           fi
 
-      - name: 检出仓库
+      - name: Check out pet animation assets
+        uses: ./.github/actions/checkout-repo
+        with:
+          repository: ${{ env.PET_ANIM_REPO }}
+          path: "seer-unity-assets-pet_anim_part"
+          token: ${{ secrets.PAT }}
+          fetch-depth: 1
+          init-if-empty: "true"
+
+      - name: Update pet animation assets
+        id: update-pet
+        working-directory: seer-unity-assets-pet_anim_part
+        run: |
+          uv run update-seer-assets \
+            --repo-path . \
+            --packages PetAnimPackage \
+            ${{ inputs.force-update-pet-assets && '--force' || '' }}
+
+  update-config-sources:
+    runs-on: ubuntu-latest
+    needs:
+      - check-unity-assets
+      - update-main-assets
+      - update-pet-assets
+    if: >-
+      ${{ always() &&
+          needs.check-unity-assets.result == 'success' &&
+          (needs.update-main-assets.result == 'success' || needs.update-main-assets.result == 'skipped') &&
+          (needs.update-pet-assets.result == 'success' || needs.update-pet-assets.result == 'skipped') &&
+          (needs.update-main-assets.outputs.has_update == 'true' ||
+           needs.update-pet-assets.outputs.has_update == 'true' ||
+           inputs.force-update-config) }}
+
+    steps:
+      - name: Check out workflow repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: ./.github/actions/setup-environment
+        with:
+          python-version: "3.10"
+          install-dependencies: "true"
+
+      - name: Check cross-repository token
+        env:
+          CROSS_REPO_TOKEN: ${{ secrets.PAT }}
+        run: |
+          if [ -z "${CROSS_REPO_TOKEN}" ]; then
+            echo "::error::Missing PAT secret; cannot update ${CONFIG_SOURCE_REPO}"
+            exit 1
+          fi
+
+      - name: Check out config-sources
         id: checkout-repo
         uses: ./.github/actions/checkout-repo
         with:
@@ -130,22 +200,19 @@ jobs:
           token: ${{ secrets.PAT }}
           fetch-depth: 1
 
-      - name: 运行数据处理
+      - name: Update config-sources
         id: update
         working-directory: ${{ steps.checkout-repo.outputs.repo-path }}
         env:
           GITHUB_TOKEN: ${{ secrets.PAT }}
-        run: |
-          echo "🚀 开始处理数据..."
-          uv run update-config-sources ${{ inputs.force-update-config && '--force' || '' }}
-          echo "✅ 数据处理完成"
+        run: uv run update-config-sources ${{ inputs.force-update-config && '--force' || '' }}
 
-      - name: Repository Dispatch
+      - name: Dispatch api-data build
         uses: peter-evans/repository-dispatch@v4
         if: >-
           steps.update.outputs.has_update == 'true' &&
           (github.event_name != 'workflow_dispatch' || inputs.dispatch-api-data)
         with:
           token: ${{ secrets.PAT }}
-          repository: Murmansk-Seer/api-data
+          repository: Murmansk-SeerWorkshop/api-data
           event-type: config-source-update

@@ -2,9 +2,9 @@
 
 赛尔号静态数据更新入口。工作流每 30 分钟检查一次淘米资源包；只有输入版本变化时才更新：
 
-1. `Murmansk-Seer/seer-unity-assets`
-2. `Murmansk-Seer/config-sources`
-3. `Murmansk-Seer/api-data`（通过 `repository_dispatch` 触发）
+1. `Murmansk-SeerWorkshop/seer-unity-assets`
+2. `Murmansk-SeerWorkshop/config-sources`
+3. `Murmansk-SeerWorkshop/api-data`（通过 `repository_dispatch` 触发）
 
 ## 必需 Secret
 
