@@ -22,6 +22,9 @@ dev = [
 [tool.uv]
 package = true
 
+[tool.uv.sources]
+albi0 = { git = "https://github.com/Murmansk-SeerWorkshop/albi0.git", rev = "80c567c3107df4b0a2bd42ebd6716333cd4db994" }
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
