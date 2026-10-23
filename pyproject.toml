@@ -10,6 +10,7 @@ dependencies = [
     "gitpython>=3.1.45",
     "pytz>=2025.2",
     "seerapi-solaris",
+    "seerapi-models>=106.12.0",
     "xmltodict>=1.0.2",
 ]
 
@@ -24,6 +25,8 @@ package = true
 
 [tool.uv.sources]
 albi0 = { git = "https://github.com/Murmansk-SeerWorkshop/albi0.git", rev = "80c567c3107df4b0a2bd42ebd6716333cd4db994" }
+seerapi-solaris = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git", rev = "70365b899963258971655071fd7f6ea8d834a645", subdirectory = "packages/solaris" }
+seerapi-models = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git", rev = "70365b899963258971655071fd7f6ea8d834a645", subdirectory = "packages/seerapi-models" }
 
 [build-system]
 requires = ["hatchling"]
