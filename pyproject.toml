@@ -25,8 +25,8 @@ package = true
 
 [tool.uv.sources]
 albi0 = { git = "https://github.com/Murmansk-SeerWorkshop/albi0.git", rev = "80c567c3107df4b0a2bd42ebd6716333cd4db994" }
-seerapi-solaris = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git", rev = "bddb5c98a0e8aee615ad39eec36d2c436434a5db", subdirectory = "packages/solaris" }
-seerapi-models = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git", rev = "bddb5c98a0e8aee615ad39eec36d2c436434a5db", subdirectory = "packages/seerapi-models" }
+seerapi-solaris = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git", rev = "90d7707ae38d2c1e27927d587e6375604d4c8bbc", subdirectory = "packages/solaris" }
+seerapi-models = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git", rev = "90d7707ae38d2c1e27927d587e6375604d4c8bbc", subdirectory = "packages/seerapi-models" }
 
 [build-system]
 requires = ["hatchling"]
