@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from scripts.catch_up_policy import Attempt, PendingInput, Stage, next_attempt
@@ -37,11 +38,29 @@ def now() -> datetime:
 
 
 def current_official() -> str:
-    with urlopen(f"{VERSION_URL}?t={time.time_ns()}", timeout=20) as response:
-        version = response.read(32).decode("ascii").strip()
-    if not re.fullmatch(r"[0-9]{14}", version):
-        raise ValueError("Official version response is invalid")
-    return version
+    for attempt in range(3):
+        try:
+            with urlopen(f"{VERSION_URL}?t={time.time_ns()}", timeout=20) as response:
+                version = response.read(32).decode("ascii").strip()
+        except HTTPError as error:
+            if attempt == 2 or not (
+                error.code in (408, 429) or 500 <= error.code < 600
+            ):
+                raise
+        except URLError as error:
+            if attempt == 2 or not isinstance(
+                error.reason, (TimeoutError, ConnectionError)
+            ):
+                raise
+        except (TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        else:
+            if not re.fullmatch(r"[0-9]{14}", version):
+                raise ValueError("Official version response is invalid")
+            return version
+        time.sleep(2**attempt)
+    raise AssertionError("unreachable")
 
 
 def receipt_name(pending: PendingInput, attempt: int | str) -> str:
