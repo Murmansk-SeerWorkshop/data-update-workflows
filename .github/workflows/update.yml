@@ -236,7 +236,10 @@ jobs:
     timeout-minutes: 12
     needs: [check-unity-assets, update-config-sources]
     if: >-
-      ${{ !inputs.chip-icons-only &&
+      ${{ !cancelled() &&
+          needs.check-unity-assets.result == 'success' &&
+          needs.update-config-sources.result == 'success' &&
+          !inputs.chip-icons-only &&
           (github.event_name != 'workflow_dispatch' || inputs.dispatch-api-data) }}
     steps:
       - name: Check out workflow repository

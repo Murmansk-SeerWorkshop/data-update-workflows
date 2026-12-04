@@ -102,3 +102,13 @@ class CatchUpDispatchTests(unittest.TestCase):
             dispatch.dispatch("tooling")
         self.assertIn("build-seerapi-data-db.yml", run.call_args.args[0])
         gh.assert_called_once_with("seerapi", "actions/runs/12345")
+
+    def test_workflow_allows_unchanged_assets_but_requires_verified_config_job(self):
+        workflow = (
+            Path(__file__).parents[1] / ".github/workflows/update.yml"
+        ).read_text(encoding="utf-8")
+        job = workflow.split("  reconcile-publication:", 1)[1].split("    steps:", 1)[0]
+        self.assertIn("!cancelled()", job)
+        self.assertIn("needs.check-unity-assets.result == 'success'", job)
+        self.assertIn("needs.update-config-sources.result == 'success'", job)
+        self.assertNotIn("needs.update-main-assets.result == 'success'", job)
