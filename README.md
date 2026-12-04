@@ -5,6 +5,7 @@
 1. `Murmansk-SeerWorkshop/seer-unity-assets`
 2. `Murmansk-SeerWorkshop/config-sources`
 3. `Murmansk-SeerWorkshop/api-data`（通过 `repository_dispatch` 触发）
+4. `Murmansk-SeerWorkshop/seerapi` 的 `seerapi-data-latest` Release
 
 ## 必需 Secret
 
@@ -25,15 +26,22 @@ enters the configuration updater. The updater owns the final no-op decision:
 configuration version, immutable parser SHA, Somua version and all 27 required
 files must agree. Asset-version checks are advisory and cannot suppress a
 parser-only refresh. Failed/cancelled prerequisite jobs and chip-icons-only
-recovery still prevent configuration work. API dispatch remains gated by an
-actual successful source commit; unchanged polling makes no commit or dispatch.
+recovery still prevent configuration work. The source-commit event remains the
+fast path. After a normal poll, reconciliation checks the first lagging verified
+publication even when the source tree did not change.
 
 检查成功且素材任务成功或跳过后，每次普通轮询都会进入配置更新器。更新器统一
 决定是否跳过：配置版本、不可变解析器 SHA、苏摩版本和全部27份必需文件须一致。
 素材版本预检不能拦住仅解析器升级所需的补导出。前置失败／取消及仅图标恢复仍
-阻止配置任务。API 派发仍仅由实际成功的配置提交触发；无变化轮询不提交、不派发。
+阻止配置任务。配置提交仍走现有快路径；即便没有新提交，普通轮询也会检查第一个落后的已验证产物。
 
-This local correction does not run or publish a production workflow. Frozen
-parser/model dependencies and all source export contracts remain unchanged.
+## Catch-up / 自动补跑
 
-本地修正不启动或发布生产工作流，固定解析器／模型依赖及全部配置导出契约不变。
+检查官方版本、配置及解析器来源、API 输入和校验值，以及 v5 验证标记和构建指纹。
+同一组输入有任务在途时不再派发。补跑先把尝试记录保存为 Actions 附件，最多三次，
+等待间隔递增；派发后找不到运行也计入预算。权限或当前产物校验错误直接报告。
+尝试记录保留 90 天；它不是发布检查点，只有产物通过原有验证才算追平。
+
+Catch-up runs from the existing schedule. If GitHub starts no workflow, no
+in-repository check can run. Passing `dispatch-api-data: false` also disables
+catch-up for that manual run.

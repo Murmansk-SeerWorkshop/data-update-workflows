@@ -231,9 +231,55 @@ jobs:
           repository: Murmansk-SeerWorkshop/api-data
           event-type: config-source-update
 
+  reconcile-publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    needs: [check-unity-assets, update-config-sources]
+    if: >-
+      ${{ !inputs.chip-icons-only &&
+          (github.event_name != 'workflow_dispatch' || inputs.dispatch-api-data) }}
+    steps:
+      - name: Check out workflow repository
+        uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Find the first unpublished stage
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.PAT }}
+        run: |
+          test -n "$GH_TOKEN"
+          revision=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"]["sources"]["seerapi-solaris"]["rev"])')
+          echo "tooling=$revision" >> "$GITHUB_OUTPUT"
+          python -m scripts.catch_up_dispatch plan --tooling "$revision"
+      - name: Record catch-up attempt before dispatch
+        if: steps.plan.outputs.requested == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.plan.outputs.receipt }}
+          path: catch-up-request.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Dispatch the selected stage
+        id: dispatch
+        if: steps.plan.outputs.requested == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PAT }}
+          TOOLING_REVISION: ${{ steps.plan.outputs.tooling }}
+        run: python -m scripts.catch_up_dispatch dispatch --tooling "$TOOLING_REVISION"
+      - name: Record permanent dispatch failure
+        if: ${{ always() && steps.dispatch.outputs.stop_receipt != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dispatch.outputs.stop_receipt }}
+          path: catch-up-stop.json
+          if-no-files-found: error
+          retention-days: 90
+
   report:
     if: ${{ always() }}
-    needs: [check-unity-assets, update-main-assets, update-pet-assets, update-config-sources]
+    needs: [check-unity-assets, update-main-assets, update-pet-assets, update-config-sources, reconcile-publication]
     runs-on: ubuntu-latest
     outputs:
       label: ${{ steps.report.outputs.label }}
