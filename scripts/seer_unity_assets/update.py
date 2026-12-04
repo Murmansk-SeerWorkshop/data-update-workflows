@@ -1,4 +1,5 @@
 import asyncio
+import json
 import sys
 from pathlib import Path
 
@@ -63,14 +64,20 @@ async def process_package(
         nonlocal manifest_snapshot
         if updater_name != config["updater_name"] or manifest_snapshot is not None:
             raise ValueError(
-                "Unexpected or repeated current-run DefaultPackage snapshot"
+                f"Unexpected or repeated current-run {package_name} snapshot"
             )
-        chip = validate_chip_snapshot(snapshot, remote_version)
-        logger.info(
-            f"chip_manifest_capture source=albi0_current_run updater={updater_name} "
-            f"version={remote_version} full_items={len(snapshot.items)} "
-            f"chip_size={chip.size} chip_md5={chip.digest}"
-        )
+        if snapshot.version != remote_version:
+            raise ValueError(
+                f"{package_name} changed while preparing update: "
+                f"expected {remote_version!r}, got {snapshot.version!r}"
+            )
+        if needs_chip_snapshot:
+            chip = validate_chip_snapshot(snapshot, remote_version)
+            logger.info(
+                f"chip_manifest_capture source=albi0_current_run updater={updater_name} "
+                f"version={remote_version} full_items={len(snapshot.items)} "
+                f"chip_size={chip.size} chip_md5={chip.digest}"
+            )
         manifest_snapshot = snapshot
 
     async with albi0.session():
@@ -90,8 +97,15 @@ async def process_package(
             ignore_version=force,
             min_size=config.get("min_size"),
             max_size=config.get("max_size"),
-            **({"on_remote_manifest": observe_manifest} if needs_chip_snapshot else {}),
+            on_remote_manifest=observe_manifest,
         )
+        manifest = repo_path / get_manifest_path(package_name)
+        published_version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+        if published_version != remote_version:
+            raise ValueError(
+                f"{package_name} did not produce the selected official version: "
+                f"expected {remote_version!r}, got {published_version!r}"
+            )
         bundle_directory = get_bundle_directory(repo_path, package_name)
         has_bundle_files = bundle_directory.is_dir() and any(
             path.is_file() for path in bundle_directory.glob("**/*")
