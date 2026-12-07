@@ -1142,8 +1142,8 @@ requires-dist = [
     { name = "albi0", git = "https://github.com/Murmansk-SeerWorkshop/albi0.git?rev=80c567c3107df4b0a2bd42ebd6716333cd4db994" },
     { name = "gitpython", specifier = ">=3.1.45" },
     { name = "pytz", specifier = ">=2025.2" },
-    { name = "seerapi-models", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=87d4e4a82198409d742f5ec36f4ccb8330d51769" },
-    { name = "seerapi-solaris", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=87d4e4a82198409d742f5ec36f4ccb8330d51769" },
+    { name = "seerapi-models", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=8698881f7edd77869722acee33c48b6bfb3235e7" },
+    { name = "seerapi-solaris", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=8698881f7edd77869722acee33c48b6bfb3235e7" },
     { name = "unitypy", specifier = ">=1.24.2" },
     { name = "xmltodict", specifier = ">=1.0.2" },
 ]
@@ -1157,7 +1157,7 @@ dev = [
 [[package]]
 name = "seerapi-models"
 version = "106.12.0"
-source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=87d4e4a82198409d742f5ec36f4ccb8330d51769#87d4e4a82198409d742f5ec36f4ccb8330d51769" }
+source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=8698881f7edd77869722acee33c48b6bfb3235e7#8698881f7edd77869722acee33c48b6bfb3235e7" }
 dependencies = [
     { name = "pydantic" },
     { name = "sqlmodel" },
@@ -1165,8 +1165,8 @@ dependencies = [
 
 [[package]]
 name = "seerapi-solaris"
-version = "106.12.2"
-source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=87d4e4a82198409d742f5ec36f4ccb8330d51769#87d4e4a82198409d742f5ec36f4ccb8330d51769" }
+version = "106.12.4"
+source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=8698881f7edd77869722acee33c48b6bfb3235e7#8698881f7edd77869722acee33c48b6bfb3235e7" }
 dependencies = [
     { name = "anycrc" },
     { name = "click" },
