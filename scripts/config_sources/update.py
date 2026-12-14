@@ -2,10 +2,10 @@ import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
 import hashlib
+import io
 from importlib.metadata import distribution
 import json
-import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import random
 import re
 import shutil
@@ -19,19 +19,17 @@ from typing_extensions import override
 import httpx
 import anyio
 import xmltodict
+from albi0.plugins.newseer import NewseerManifestParser
 from seerapi_models.somua import SOMUA_RESOURCES
 from solaris.parse.base import BaseParser
 from solaris.parse.snapshot import (
     parse_unity_snapshot,
     publish_unity_snapshot,
-    required_unity_sources,
 )
 from solaris.utils import change_workdir
 
 from scripts.config_sources._download_github_directory import (
     DownloadTask,
-    build_client,
-    collect_directory_tasks,
 )
 from scripts.config_sources._swf_handle import (
     AMF3Reader,
@@ -50,6 +48,10 @@ from scripts._common import (
 
 
 UNITY_VERSION_CHECK_URL = "https://raw.githubusercontent.com/Murmansk-SeerWorkshop/seer-unity-assets/main/package-manifests/ConfigPackage.json"
+OFFICIAL_CONFIG_BASE = (
+    "https://newseer.61.com/Assets/StandaloneWindows64/ConfigPackage/"
+)
+OFFICIAL_VERSION_URL = OFFICIAL_CONFIG_BASE + "PackageManifest_ConfigPackage.version"
 UNITY_PARTNER_CONTRACTS_URL = (
     "https://raw.githubusercontent.com/Murmansk-SeerWorkshop/seer-unity-assets/main/"
     "newseer/derived/partner_contracts.json"
@@ -212,6 +214,138 @@ def get_json_with_retry(url: str) -> dict[str, Any]:
 
 def get_file_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+async def download_official_bytes(url: str) -> bytes:
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(180, connect=15), follow_redirects=True
+    ) as client:
+
+        async def request() -> bytes:
+            with anyio.fail_after(180):
+                response = await client.get(url)
+                response.raise_for_status()
+                return response.content
+
+        return await retry_call(
+            request,
+            max_attempts=VERSION_REQUEST_MAX_ATTEMPTS,
+            base_delay=2.0,
+            max_delay=20.0,
+            exceptions=(httpx.HTTPError, TimeoutError),
+        )
+
+
+def validate_official_manifest(raw: bytes, version: str) -> tuple[str, int, set[str]]:
+    if not re.fullmatch(r"[0-9]{14}", version):
+        raise ValueError("Invalid official ConfigPackage version")
+    manifest = NewseerManifestParser()(raw)
+    if (
+        manifest["PackageName"] != "ConfigPackage"
+        or manifest["PackageVersion"] != version
+    ):
+        raise ValueError("Official ConfigPackage manifest identity mismatch")
+    for count, key in (
+        ("PackageBundleCount", "BundleList"),
+        ("PackageAssetCount", "PackageAssetInfos"),
+    ):
+        if (
+            type(manifest[count]) is not int
+            or manifest[count] < 0
+            or manifest[count] != len(manifest[key])
+        ):
+            raise ValueError("Invalid official ConfigPackage manifest structure")
+    bundles = manifest["BundleList"]
+    names = [item["BundleName"] for item in bundles]
+    if len(set(names)) != len(names) or names.count("pgame_configs_bytes") != 1:
+        raise ValueError("Ambiguous official ConfigPackage bundle")
+    bundle_index = names.index("pgame_configs_bytes")
+    bundle = bundles[bundle_index]
+    digest, size = bundle["FileHash"], bundle["FileSize"]
+    if (
+        not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{32}", digest)
+        or type(size) is not int
+        or size <= 0
+    ):
+        raise ValueError("Invalid official ConfigPackage bundle metadata")
+    expected: set[str] = set()
+    folded: set[str] = set()
+    for item in manifest["PackageAssetInfos"]:
+        if item["BundleID"] != bundle_index:
+            continue
+        asset_path = item["AssetPath"]
+        if not isinstance(asset_path, str) or "\\" in asset_path:
+            raise ValueError("Invalid official asset path")
+        path = PurePosixPath(asset_path)
+        if path.is_absolute() or ".." in path.parts or not path.name.endswith(".bytes"):
+            raise ValueError("Unsafe official asset path")
+        name = path.name
+        if not re.fullmatch(r"[A-Za-z0-9_]+\.bytes", name) or name.casefold() in folded:
+            raise ValueError("Unsafe or duplicate official asset name")
+        expected.add(name)
+        folded.add(name.casefold())
+    if not expected:
+        raise ValueError("Official ConfigPackage contains no config assets")
+    return digest, size, expected
+
+
+def extract_official_text_assets(bundle: bytes, expected: set[str]) -> dict[str, bytes]:
+    import UnityPy
+
+    assets: dict[str, bytes] = {}
+    seen: set[str] = set()
+    for obj in UnityPy.load(io.BytesIO(bundle)).objects:
+        if obj.type.name != "TextAsset":
+            continue
+        asset = obj.read()
+        name = asset.m_Name
+        if not isinstance(name, str):
+            raise ValueError("Invalid official TextAsset name")
+        name = name if name.endswith(".bytes") else f"{name}.bytes"
+        stem = name.removesuffix(".bytes")
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_]+", stem)
+            or re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", stem, re.I)
+            or name.casefold() in seen
+        ):
+            raise ValueError(f"Unsafe or duplicate official TextAsset: {name}")
+        seen.add(name.casefold())
+        content = asset.m_Script
+        assets[name] = (
+            content
+            if isinstance(content, bytes)
+            else content.encode("utf-8", "surrogateescape")
+        )
+    if set(assets) != expected:
+        raise ValueError(
+            f"Official ConfigPackage extraction differs from manifest: missing={sorted(expected - assets.keys())}, unexpected={sorted(assets.keys() - expected)}"
+        )
+    return assets
+
+
+async def fetch_official_config(version: str) -> tuple[bytes, dict[str, bytes]]:
+    if not re.fullmatch(r"[0-9]{14}", version):
+        raise ValueError("Invalid official ConfigPackage version")
+    official_version = (
+        (await download_official_bytes(OFFICIAL_VERSION_URL)).decode("ascii").strip()
+    )
+    if official_version != version:
+        raise ValueError("Official and mirror ConfigPackage versions do not match")
+    raw = await download_official_bytes(
+        OFFICIAL_CONFIG_BASE + f"PackageManifest_ConfigPackage_{version}.bytes"
+    )
+    digest, size, expected = validate_official_manifest(raw, version)
+    bundle = await download_official_bytes(OFFICIAL_CONFIG_BASE + digest)
+    if len(bundle) != size or hashlib.md5(bundle).hexdigest() != digest:
+        raise ValueError("Official ConfigPackage bundle size or MD5 mismatch")
+    assets = extract_official_text_assets(bundle, expected)
+    actual_version = (
+        (await download_official_bytes(OFFICIAL_VERSION_URL)).decode("ascii").strip()
+    )
+    if actual_version != version:
+        raise ValueError("Official ConfigPackage version changed during extraction")
+    return bundle, assets
 
 
 def handle_item_xml_info(data: list[dict]) -> dict:
@@ -483,23 +617,11 @@ class Unity(Platform):
         revision = get_installed_parser_revision()
         with TemporaryDirectory(prefix="config-sources-unity-") as temporary_directory:
             temp_dir = Path(temporary_directory)
-            token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
-            with build_client(token) as client:
-                tasks = collect_directory_tasks(
-                    client=client,
-                    owner="Murmansk-SeerWorkshop",
-                    repo="seer-unity-assets",
-                    path="newseer/assets/game/configs/bytes",
-                    root_path="newseer/assets/game/configs/bytes",
-                    ref="main",
-                )
-            await download_data_async(tasks, output_dir=temp_dir)
+            bundle, assets = await fetch_official_config(version)
             print(f"完整解析当前官方 Unity 快照：{version}")
-            assets = {
-                name: (temp_dir / name).read_bytes()
-                for name in required_unity_sources()
-            }
-            snapshot = parse_unity_snapshot(assets)
+            snapshot = parse_unity_snapshot(
+                assets, bundle_data=bundle, complete_inventory=True
+            )
             contract_source_path = temp_dir / "_derived" / "partner_contracts.json"
             await download_data_async(
                 [
@@ -545,6 +667,15 @@ class Unity(Platform):
             if actual_version != version:
                 raise RuntimeError(
                     f"Unity snapshot source changed during export: actual={actual_version!r}, expected={version!r}"
+                )
+            official_version = (
+                (await download_official_bytes(OFFICIAL_VERSION_URL))
+                .decode("ascii")
+                .strip()
+            )
+            if official_version != version:
+                raise RuntimeError(
+                    f"Official ConfigPackage changed before promotion: actual={official_version!r}, expected={version!r}"
                 )
             self._pending_snapshot = (
                 version,

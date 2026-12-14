@@ -5,7 +5,7 @@ import asyncio
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from scripts.config_sources import update
 
 from solaris.parse.base import BaseParser
@@ -55,7 +55,6 @@ class ConfigSourcesUpdateTests(unittest.TestCase):
             platform.get_remote_version = Mock(return_value=version)
 
             async def download(tasks, *, output_dir):
-                (output_dir / "working.bytes").write_bytes(b"new")
                 contract = output_dir / "_derived" / "partner_contracts.json"
                 contract.parent.mkdir(exist_ok=True)
                 contract.write_text(
@@ -71,11 +70,16 @@ class ConfigSourcesUpdateTests(unittest.TestCase):
                 patch.object(
                     update, "get_installed_parser_revision", return_value=revision
                 ),
-                patch.object(update, "build_client"),
-                patch.object(update, "collect_directory_tasks", return_value=[]),
                 patch.object(update, "download_data_async", side_effect=download),
                 patch.object(
-                    update, "required_unity_sources", return_value={"working.bytes"}
+                    update,
+                    "fetch_official_config",
+                    new=AsyncMock(return_value=(b"bundle", {"working.bytes": b"new"})),
+                ),
+                patch.object(
+                    update,
+                    "download_official_bytes",
+                    new=AsyncMock(return_value=version.encode()),
                 ),
                 patch.object(
                     update, "parse_unity_snapshot", return_value={"working.json": {}}
@@ -84,7 +88,11 @@ class ConfigSourcesUpdateTests(unittest.TestCase):
                 patch.object(platform, "_get_cloth_pos", return_value=b"{}"),
             ):
                 asyncio.run(platform.get_configs())
-                parse_snapshot.assert_called_once_with({"working.bytes": b"new"})
+                parse_snapshot.assert_called_once_with(
+                    {"working.bytes": b"new"},
+                    bundle_data=b"bundle",
+                    complete_inventory=True,
+                )
                 publish.assert_not_called()
                 self.assertFalse(platform.version_file_path.exists())
                 platform.save_remote_version(version)

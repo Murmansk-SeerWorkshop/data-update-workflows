@@ -1142,8 +1142,8 @@ requires-dist = [
     { name = "albi0", git = "https://github.com/Murmansk-SeerWorkshop/albi0.git?rev=80c567c3107df4b0a2bd42ebd6716333cd4db994" },
     { name = "gitpython", specifier = ">=3.1.45" },
     { name = "pytz", specifier = ">=2025.2" },
-    { name = "seerapi-models", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=8698881f7edd77869722acee33c48b6bfb3235e7" },
-    { name = "seerapi-solaris", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=8698881f7edd77869722acee33c48b6bfb3235e7" },
+    { name = "seerapi-models", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=cd3631f32e3be043d5007100c02870821c1b2206" },
+    { name = "seerapi-solaris", git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=cd3631f32e3be043d5007100c02870821c1b2206" },
     { name = "unitypy", specifier = ">=1.24.2" },
     { name = "xmltodict", specifier = ">=1.0.2" },
 ]
@@ -1157,7 +1157,7 @@ dev = [
 [[package]]
 name = "seerapi-models"
 version = "106.12.0"
-source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=8698881f7edd77869722acee33c48b6bfb3235e7#8698881f7edd77869722acee33c48b6bfb3235e7" }
+source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fseerapi-models&rev=cd3631f32e3be043d5007100c02870821c1b2206#cd3631f32e3be043d5007100c02870821c1b2206" }
 dependencies = [
     { name = "pydantic" },
     { name = "sqlmodel" },
@@ -1166,7 +1166,7 @@ dependencies = [
 [[package]]
 name = "seerapi-solaris"
 version = "106.12.4"
-source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=8698881f7edd77869722acee33c48b6bfb3235e7#8698881f7edd77869722acee33c48b6bfb3235e7" }
+source = { git = "https://github.com/Murmansk-SeerWorkshop/seerapi.git?subdirectory=packages%2Fsolaris&rev=cd3631f32e3be043d5007100c02870821c1b2206#cd3631f32e3be043d5007100c02870821c1b2206" }
 dependencies = [
     { name = "anycrc" },
     { name = "click" },
