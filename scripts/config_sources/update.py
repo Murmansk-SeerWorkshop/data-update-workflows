@@ -11,6 +11,7 @@ import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+import time
 from typing import Any, TypeVar
 import zlib
 
@@ -223,7 +224,13 @@ async def download_official_bytes(url: str) -> bytes:
 
         async def request() -> bytes:
             with anyio.fail_after(180):
-                response = await client.get(url)
+                # The CDN can serve last week's mutable pointer for days.
+                target = (
+                    f"{url}?t={time.time_ns()}"
+                    if url == OFFICIAL_VERSION_URL
+                    else url
+                )
+                response = await client.get(target)
                 response.raise_for_status()
                 return response.content
 
@@ -331,7 +338,10 @@ async def fetch_official_config(version: str) -> tuple[bytes, dict[str, bytes]]:
         (await download_official_bytes(OFFICIAL_VERSION_URL)).decode("ascii").strip()
     )
     if official_version != version:
-        raise ValueError("Official and mirror ConfigPackage versions do not match")
+        raise ValueError(
+            "Official and mirror ConfigPackage versions do not match: "
+            f"official={official_version!r}, mirror={version!r}"
+        )
     raw = await download_official_bytes(
         OFFICIAL_CONFIG_BASE + f"PackageManifest_ConfigPackage_{version}.bytes"
     )

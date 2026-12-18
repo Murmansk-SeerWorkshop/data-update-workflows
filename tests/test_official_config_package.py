@@ -14,6 +14,24 @@ BUNDLE = b"fixture-bundle"
 DIGEST = hashlib.md5(BUNDLE).hexdigest()
 
 
+class VersionPointerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_mutable_pointer_bypasses_cdn_cache(self):
+        pointer = update.OFFICIAL_VERSION_URL
+        bundle = update.OFFICIAL_CONFIG_BASE + DIGEST
+        with (
+            patch.object(update.httpx, "AsyncClient") as factory,
+            patch.object(update.time, "time_ns", side_effect=[11, 12]),
+        ):
+            get = factory.return_value.__aenter__.return_value.get
+            get.return_value = Mock(content=b"ok")
+            for url in (pointer, pointer, bundle):
+                self.assertEqual(await update.download_official_bytes(url), b"ok")
+            self.assertEqual(
+                [call.args[0] for call in get.await_args_list],
+                [pointer + "?t=11", pointer + "?t=12", bundle],
+            )
+
+
 def manifest():
     return {
         "PackageName": "ConfigPackage",
